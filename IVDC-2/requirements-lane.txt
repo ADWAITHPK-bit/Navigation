@@ -1,0 +1,5 @@
+# Install a matched torch/torchvision build for your onboard platform first.
+# Desktop CPU versions used for validation are torch 2.5.1 / torchvision 0.20.1.
+torch>=2.5,<3
+torchvision>=0.20,<1
+Pillow>=9

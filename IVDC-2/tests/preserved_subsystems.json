@@ -1,0 +1,8 @@
+﻿{
+    "navigation/autonav.py":  "30bcb61dfcba40093ecb8843012044590121e0143d3d7254a1e7d638e246c9ff",
+    "perception/igvc-not-ivdc/pathfinder.py":  "eaa45309781c5db5ceafbde5496dbb589218685a95173dd12ce3afca3aae886d",
+    "perception/igvc-not-ivdc/hazard_detector.py":  "a3036acbf68c4cc46a6acc3109706851e7034a6108e693377b488eee7d0c0450",
+    "perception/igvc-not-ivdc/depth_viewer.py":  "bbb9ea1f945640bcc75eb08683ce783c19617d9507c252376ca08befb1ca03a6",
+    "navigation/vehicle.py":  "5050b3e5da6de8ea4a7bb5a5a8bd2d7f7b224f002f557f14b83c55fb9cc0333e",
+    "perception/lane_detection/lane_detector_V1.py":  "6b6a740f41f1c130dbdade61bf0837e571820ee9edb4b76ab0b151b9ea57c815"
+}

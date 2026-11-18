@@ -1,0 +1,9 @@
+{
+  "lane_width_min_m": 0.8,
+  "lane_width_max_m": 4.0,
+  "minimum_boundary_span_m": 0.5,
+  "minimum_shared_span_m": 0.6,
+  "maximum_fit_error_m": 0.15,
+  "device": "auto",
+  "cpu_threads": 2
+}

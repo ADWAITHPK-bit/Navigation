@@ -1,0 +1,4 @@
+fastapi
+uvicorn[standard]
+numpy
+gymnasium[toy-text]

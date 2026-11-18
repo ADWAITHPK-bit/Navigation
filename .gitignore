@@ -28,3 +28,16 @@ Thumbs.db
 *.pdf
 src/fusioncore/
 *.backup
+
+# Recreate environments locally; publish source, checkpoint and selected evidence.
+**/.venv/
+**/.pytest_cache/
+**/__pycache__/
+*.mp4
+*.avi
+*.bag
+**/live_trace.csv
+**/drive_config.json
+**/.env
+**/.env.*
+simulation/results/turning/attempt*/

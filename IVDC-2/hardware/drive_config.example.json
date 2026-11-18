@@ -1,0 +1,15 @@
+{
+  "port": "REPLACE_WITH_MOTOR_BRIDGE_PORT",
+  "baud": 115200,
+  "wheel_radius_m": null,
+  "track_width_m": null,
+  "ticks_per_wheel_revolution": null,
+  "max_wheel_rad_s": null,
+  "left_encoder_sign": 1,
+  "right_encoder_sign": 1,
+  "command_timeout_s": 0.2,
+  "feedback_timeout_s": 0.3,
+  "ack_timeout_s": 0.3,
+  "wheel_speed_std_m_s": 0.1,
+  "lateral_speed_std_m_s": 0.25
+}

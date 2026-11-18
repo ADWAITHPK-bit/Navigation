@@ -1,0 +1,22 @@
+flowchart LR
+    RGB["RealSense RGB"] --> Lane["GitHub neural boundaries -> metric lanes"]
+    RGB --> Paint["Preserved painted potholes / stop-line extraction"]
+    Paint --> Local
+    Depth["Aligned RealSense depth"] --> Obstacles["Depth obstacle circles"]
+    Lane --> Local["Local A* with lane or forward-sector mask"]
+    Obstacles --> Local
+    GPS["Serial GPS and IMU"] --> EKF["Localisation EKF"]
+    Encoders["Measured left/right wheel ticks"] --> Bridge["Serial bridge / watchdog / acknowledgements"]
+    Bridge --> Wheel["Wheel speed and distance"]
+    Wheel --> EKF
+    EKF --> Pose["ENU position, heading and sensor freshness"]
+    Pose --> Mission["Mission state: lane, waypoint, reacquire lane"]
+    Route["Organiser-provided waypoints"] --> Mission
+    Mission --> Local
+    Local --> Pursuit["Pure pursuit and steering-arc check"]
+    Pose --> Pursuit
+    Pursuit --> Gate["Arm, frame freshness and stop checks"]
+    Gate --> Dry["Dry-run command output"]
+    Gate --> Adapter["Optional drive adapter"]
+    Adapter --> Motors["Motor controller"]
+    EStop["Independent hardware E-stops"] --> Motors

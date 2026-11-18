@@ -1,334 +1,228 @@
-# IGVC Navigation Stack — IVDC Autonomy Division
+# IGVC Full Pipeline — IVDC-2
 
-Navigation and motion-planning software for the Intelligent Ground Vehicle Competition (IGVC) autonomous platform, built on **ROS 2 Humble**, **Nav2**, and **Gazebo**.
+**Shared vehicle software + MuJoCo validation · Development snapshot**
 
-This repository contains the complete Navigation sub-team software stack developed for the **IVDC Autonomy Division**, including simulation, SLAM, planning, control, behavior trees, lifecycle management, and interfaces for perception-based goal generation.
+This branch contains the complete Python autonomy pipeline: neural lane detection,
+preserved depth/pothole detection, GPS/IMU/encoder localisation, local A*, pursuit
+control, a motor/encoder bridge, and a custom two-motor rover simulation.
 
----
+The recorded test demonstrates turns and a GPS crossing. **Sustained lane
+following after reacquisition is still incomplete.** This is simulation evidence,
+not a physically qualified vehicle release.
 
-#  System Overview
+![Reconstructed IGVC course with physical cones and barricade](docs/figures/course.png)
 
-The navigation stack is designed for autonomous outdoor navigation using online SLAM and the ROS2 Navigation2 framework.
+**[Watch/download the full turning video](https://github.com/ADWAITHPK-bit/Navigation/releases/download/igvc-fullpipeline-2026-11-18/turning_simulation.mp4)**
+ · **[Sensor logs](simulation/results/turning/sensor_logs.zip)**
+ · **[Detailed results](simulation/results/turning/REPORT.md)**
+ · **[Vehicle run guide](IVDC-2/README.md)**
 
-### Features
+## Recorded result
 
--  **Simulation**
-  - Gazebo simulation with textured grass terrain
-  - Double white lane markings
-  - Traffic cones
-  - Barrels
-  - Textured tyre obstacles
+| Measurement | Result |
+|---|---:|
+| Simulated duration | 133.6 s |
+| Distance travelled | 55.31 m |
+| Physical heading change | 181.3° |
+| GPS targets reached | 29 / 29 |
+| Unequal left/right wheel requests | 854 |
+| Nonzero steering frames | 570 |
+| Obstacle contacts | 0 |
+| Estimated position error, 95th percentile | 0.500 m |
+| Estimated heading error, 95th percentile | 0.436° |
+| Lane following after GPS | **0.72 m, then a safe stop** |
+| Complete acceptance criterion | **Not passed** |
 
--  **Online Mapping**
-  - Cartographer SLAM
-  - Simultaneous localization and mapping
-  - No pre-built map required
+The robot followed the right-hand approach, turned onto a physically unmarked
+crossing, used noisy geographic sensor readings to follow the GPS route, turned
+onto the opposite side, and reacquired the lane. It then lost usable boundary
+coverage. The full acceptance criterion required at least another 3 m of lane
+following, so the result is explicitly recorded as incomplete.
 
--  **Navigation**
-  - NavfnPlanner (A*)
-  - Regulated Pure Pursuit Controller
-  - Dynamic obstacle avoidance through embedded costmaps
+![Ground truth, GPS route, steering commands and estimation errors](simulation/results/turning/turning_evidence.png)
 
--  **Behavior Trees**
-  - Spin recovery
-  - Wait recovery
-  - Backup recovery
+The plot shows physical heading change and different wheel requests. Ground-truth
+pose is used for synthetic sensor generation and evaluation; it is withheld from
+navigation control. The vehicle and simulator import the same navigation code.
 
-- ⚙ **Lifecycle Management**
-  - Automatic lifecycle transitions
-  - Managed startup and shutdown
+## Architecture
 
--  **Goal Interface**
-  - Supports hardcoded goals
-  - Ready for perception-generated goals
+```mermaid
+flowchart TD
+    RGB[RGB camera] --> Neural[MobileNetV2 U-Net + boundary tracker]
+    RGB --> Paint[Preserved painted pothole extraction]
+    Depth[Aligned depth] --> Hazards[Preserved depth hazards]
+    Neural --> Metric[Calibrated metric lane corridor]
+    GPS[GPS GGA] --> EKF[GPS / IMU / wheel EKF]
+    IMU[IMU measurements] --> EKF
+    Encoders[Measured wheel ticks] --> EKF
+    Route[Surveyed GPS route] --> Mission[Lane / GPS / reacquire mission]
+    EKF --> Mission
+    Metric --> Planner[Local A* and clearance checks]
+    Paint --> Planner
+    Hazards --> Planner
+    Mission --> Planner
+    Planner --> Control[Pure pursuit + steering-arc check]
+    Control --> Gate[Arming, freshness and fault gates]
+    Gate --> Bridge[Serial motor / encoder adapter]
+    Bridge --> Motors[Independent left and right motors]
+    Motors --> Encoders
+```
 
--  **Current Robot**
-  - TurtleBot3 Waffle
-  - Temporary platform before deployment to the real IGVC vehicle
+### Perception
 
----
+- The lane network and supplied checkpoint come from
+  [IGVC_lane_detector](https://github.com/sahoopiyushkumar15-cloud/IGVC_lane_detector).
+  Both are included, with [commit provenance](IVDC-2/perception/lane_detection/upstream/PROVENANCE.md).
+- Image-space boundary nodes are converted into metres using the mounted-camera
+  homography. Shared visibility, fit quality and lane width are checked.
+- The original depth hazard extraction and painted-pothole functions are retained.
+- Obstacles are inflated by the configured robot radius before local planning.
 
-#  Navigation Architecture
+### Localisation and navigation
+
+- Strict NMEA GGA and IMU parsing, stationary calibration and GPS/IMU/encoder EKF.
+- Wheel speed feedback, uncertainty and freshness tracking, with raw CSV logging.
+- Ordered GPS targets, bounded takeover near the entry, optional guarded pivots,
+  confirmed lane reacquisition and optional bounded GPS approach continuation.
+- Lane-constrained or forward-sector A*, observed-path pursuit and steering checks.
+
+### Motor interface
+
+- Concrete serial adapter for the documented MCU bridge protocol.
+- Wheel-speed requests, command acknowledgements, encoder counters and fault gates.
+- Finite command timeouts and reference zero-speed braking behaviour.
+- [Reference Arduino Mega firmware](IVDC-2/hardware/firmware/serial_bridge/serial_bridge.ino),
+  intentionally disabled until hardware pins, geometry, limits and gains are set.
+
+The actual motor-controller model and braking electronics still require mapping
+and qualification. The firmware was not flashed or validated on the vehicle.
+
+## Custom robot and camera view
+
+The simulated rover has **one motor per drive wheel**, plus an unpowered caster
+with swivel and rolling joints. Assumed geometry: 0.14 m drive-wheel radius,
+0.60 m track and approximately 25.7 kg total mass. These are surrogate dimensions.
+
+![Two independently driven wheels and a passive caster](docs/figures/robot.png)
+
+![Actual perception output beside MuJoCo vehicle view and telemetry](docs/figures/perception.png)
+
+MuJoCo integrates gravity, tyre contacts/friction and finite torque at 200 Hz.
+The sensor adapter supplies noisy RGB/depth, quantised encoders, checksum-valid
+geographic GPS fixes, IMU bias/noise and heading drift. The optional GPS crossing
+has a real resurfaced area in the rendered world; paint is not simply hidden from
+the controller by a software flag.
+
+## Repository layout
 
 ```text
-   ┌─────────────────────────────────────────────────────────┐
-   │                  Sensors & Perception                   │
-   │           (LiDAR, Camera, Odom, /camera/image_raw)      │
-   └────────────────────────────┬────────────────────────────┘
-                                │
-                                ▼
-   ┌─────────────────────────────────────────────────────────┐
-   │                Cartographer (Live SLAM)                 │
-   │               Publishes: /map, map ──► odom             │
-   └────────────────────────────┬────────────────────────────┘
-                                │
-                                ▼
-   ┌─────────────────────────────────────────────────────────┐
-   │       Embedded Costmaps (planner & controller)          │
-   │                   Consumes: /scan                       │
-   └────────────────────────────┬────────────────────────────┘
-                                │
-                                ▼
-   ┌─────────────────────────────────────────────────────────┐
-   │        Global Planner (A*) ──► Local Controller         │
-   │   (nav2_navfn_planner)      (Regulated Pure Pursuit)    │
-   └──────────────┬──────────────────────────┬───────────────┘
-                  │                          │
-                  ▼                          ▼
-   ┌─────────────────────────────────────────────────────────┐
-   │              bt_navigator + behavior_server             │
-   │            (Recovery: Spin / Wait / Backup)             │
-   └────────────────────────────┬────────────────────────────┘
-                                │
-                                ▼
-   ┌─────────────────────────────────────────────────────────┐
-   │            Lifecycle Manager & Goal Logic               │
-   │     Manages Nav2 nodes and receives navigation goals    │
-   └────────────────────────────┴────────────────────────────┘
-
+IVDC-2/
+  perception/             Neural lane adapter + preserved depth/paint hazards
+  localisation/           GPS / IMU / encoder EKF and diagnostics
+  navigation/             Integrated runner, mission, A* interfaces and pursuit
+  hardware/               Serial adapter, protocol, configuration and firmware
+  tests/                  Vehicle regression tests
+  tools/                  Checkpoint smoke test
+simulation/
+  assets/                 Course texture and generation provenance
+  run.py                  Shared-code MuJoCo runner
+  scene.py                Custom rover, cones, barricade and unmarked section
+  adapters.py             Camera, sensor and motor-controller models
+  sensor_model.py         WGS84 reference and noise parameters
+  turning_case.py         Surveyed geographic route
+  turning_report.py       Video/log packaging and evaluation plots
+  results/turning/         Final report, figures, assessment and sensor-log archive
+docs/
+  figures/                Actual course, robot and perception renders
+  ORIGINAL_NAVIGATION.md  Existing ROS 2 / Gazebo project guide
+src/                      Existing ROS 2 navigation workspace, preserved
 ```
 
-<img width="1281" height="614" alt="image" src="https://github.com/user-attachments/assets/02e5f767-d93e-4a27-b4fa-a05eeaa95bdf" />
+The existing ROS 2/Nav2/Gazebo workspace remains under `src/`. Its original
+documentation is retained in [docs/ORIGINAL_NAVIGATION.md](docs/ORIGINAL_NAVIGATION.md).
+The Python pipeline in `IVDC-2` has its own entry point and simulation harness.
 
----
+## Install — desktop Python 3.11
 
-#  Design Decisions
+Clone this branch and recreate the environment from the repository root:
 
-## Cartographer Instead of AMCL
-
-AMCL requires a static pre-built occupancy map before localization can begin.
-
-IGVC is a mapping challenge where the environment is unknown beforehand, making AMCL unsuitable.
-
-Instead, **Cartographer** performs **Simultaneous Localization and Mapping (SLAM)**, continuously generating the map while estimating the robot pose.
-
----
-
-## Embedded Costmaps
-
-Instead of launching independent costmap nodes, both the planner server and controller server instantiate their own internal costmaps directly from their YAML configuration files.
-
-This reduces unnecessary nodes and follows the standard Nav2 architecture.
-
----
-
-## Corner-Clipping Fix
-
-During testing, the robot occasionally cut tight corners.
-
-This was corrected by
-
-- decreasing
-
-```yaml
-lookahead_dist
+```powershell
+git clone --branch IGVC-Fullpipeline --single-branch https://github.com/ADWAITHPK-bit/Navigation.git
+Set-Location Navigation
+python -m venv IVDC-2/.venv
+.\IVDC-2\.venv\Scripts\python.exe -m pip install torch==2.5.1 torchvision==0.20.1 --index-url https://download.pytorch.org/whl/cpu
+.\IVDC-2\.venv\Scripts\python.exe -m pip install -r IVDC-2/requirements.txt -r IVDC-2/requirements-test.txt -r simulation/requirements.txt
 ```
 
-- increasing
+On Linux, use `IVDC-2/.venv/bin/python` in place of the Windows interpreter path.
+Jetson deployment needs a PyTorch/torchvision and RealSense build matching its
+JetPack/Python version. [Deployment and hardware details](IVDC-2/README.md).
 
-```yaml
-regulated_linear_scaling_min_radius
+## Test without a vehicle
+
+```powershell
+.\IVDC-2\.venv\Scripts\python.exe -m pytest IVDC-2/tests simulation/tests -q
+.\IVDC-2\.venv\Scripts\python.exe IVDC-2/tools/check_lane_model.py IVDC-2/perception/lane_detection/upstream/sample_track.png
 ```
 
-allowing the controller to slow down earlier before sharp turns.
+The recorded shared-code test suite passed **59 tests**. Tests include motor
+signs/limits/faults, encoder fusion, lane geometry, preserved detector behaviour,
+observed-path steering, bounded GPS takeover and lane-reacquisition transitions.
 
----
+## Run the turning / GPS handoff simulation
 
-## TF Extrapolation Fix
-
-High CPU load occasionally caused transform lookup failures.
-
-Adding
-
-```yaml
-transform_tolerance: 0.5
+```powershell
+.\IVDC-2\.venv\Scripts\python.exe simulation/run.py --case turning_handoff --duration 240 --output simulation/results/my_run
 ```
 
-provided sufficient tolerance for delayed transforms.
+The run writes its video, live trace, mission transitions, route, noise settings,
+source hashes and raw sensor messages beneath
+`simulation/results/my_run/turning_handoff/`.
 
----
-
-#  Repository Structure
-
-```text
-igvc_ws/
-└── src/
-    ├── igvc_sim/
-    │   ├── Gazebo worlds
-    │   ├── Robot description
-    │   └── Spawn scripts
-    │
-    ├── igvc_mapping/
-    │   ├── Cartographer configuration
-    │   └── SLAM launch files
-    │
-    ├── igvc_global_planner/
-    │   ├── NavfnPlanner parameters
-    │   └── Planner launch files
-    │
-    ├── igvc_local_planner/
-    │   ├── Regulated Pure Pursuit parameters
-    │   └── Controller launch files
-    │
-    ├── igvc_bringup/
-    │   ├── Navigation launch
-    │   ├── bt_navigator
-    │   ├── behavior_server
-    │   └── lifecycle_manager
-    │
-    ├── igvc_goal_logic/
-    │   ├── Test goal publisher
-    │   └── Perception goal interface
-    │
-    └── igvc_teleop/
-        └── Custom keyboard teleoperation
+```powershell
+.\IVDC-2\.venv\Scripts\python.exe simulation/turning_report.py simulation/results/my_run/turning_handoff
 ```
 
----
+See [TURNING_README.md](simulation/TURNING_README.md) for sensor models and log
+columns. Existing case options also include clear lane, blocked lane, camera/GPS/
+encoder dropouts and processing-delay experiments. The recorded scenario models
+100 ms processing and 25 ms transport latency; these assumptions do not certify
+the onboard computer's timing.
 
-# ⚙ Requirements
+## Camera dry run
 
-- Ubuntu 22.04
-- ROS2 Humble
-- Gazebo Classic
-- Nav2
-- Cartographer
-- TurtleBot3 packages
+Connect the D455, close competing camera processes, then run:
 
----
-
-#  Installation
-
-Update package lists
-
-```bash
-sudo apt update
+```powershell
+.\IVDC-2\.venv\Scripts\python.exe IVDC-2/navigation/run.py
 ```
 
-Install ROS packages
+This displays perception/planning and software commands. Live motor operation
+requires a populated measured configuration, compatible controller bridge,
+GPS/IMU setup, physical emergency stops and braking qualification. Start with
+[the drive protocol](IVDC-2/hardware/PROTOCOL.md) and
+[remaining work](IVDC-2/REMAINING_WORK.md).
 
-```bash
-sudo apt install -y \
-    ros-humble-cartographer \
-    ros-humble-cartographer-ros \
-    ros-humble-nav2-bringup \
-    ros-humble-nav2-map-server \
-    ros-humble-teleop-twist-keyboard \
-    ros-humble-turtlebot3-gazebo \
-    ros-humble-turtlebot3-description \
-    ros-humble-cv-bridge \
-    git-lfs
-```
+## Recorded evidence and limitations
 
-Install Python dependency
+- [Full results report](simulation/results/turning/REPORT.md)
+- [Machine-readable assessment](simulation/results/turning/summary.json)
+- [Sensor-log ZIP](simulation/results/turning/sensor_logs.zip)
+- [Full turning video](https://github.com/ADWAITHPK-bit/Navigation/releases/download/igvc-fullpipeline-2026-11-18/turning_simulation.mp4)
+- [Code changes for turning and braking](IVDC-2/CHANGES_TURNING.md)
+- [Restoration and storage notes](docs/RESTORE_AND_STORAGE.md)
+- [Source/asset attribution](docs/THIRD_PARTY.md)
 
-```bash
-pip install opencv-python --break-system-packages
-```
+The log archive contains raw GPS/IMU/encoder messages, true and noisy sensors,
+motor requests, encoder feedback, covariance and pose traces, mission transitions,
+route, calibration, noise settings and the exact MuJoCo world.
 
-Set TurtleBot3 model
+**Remaining failure:** lane coverage was lost after 0.72 m of post-GPS following.
+Physical hardware integration, sensor mounting/calibration, firmware compilation,
+braking/current limits, real-time deadlines, weather/terrain and outdoor validation
+remain. This seeded simulated run is not evidence of field-ready autonomy.
 
-```bash
-export TURTLEBOT3_MODEL=waffle
-echo "export TURTLEBOT3_MODEL=waffle" >> ~/.bashrc
-```
-
-Build the workspace
-
-```bash
-cd ~/igvc_ws
-
-colcon build --symlink-install
-
-source install/setup.bash
-```
-
----
-
-#  Running the Navigation Stack
-
-Launch the system using four terminals.
-
----
-
-## Terminal 1 — Gazebo Simulation
-
-```bash
-ros2 launch igvc_sim sim_launch.py
-```
-
----
-
-## Terminal 2 — Cartographer SLAM
-
-```bash
-ros2 launch igvc_mapping cartographer_launch.py
-```
-
----
-
-## Terminal 3 — Manual Mapping
-
-Drive around once to allow Cartographer to build an initial map.
-
-```bash
-ros2 run teleop_twist_keyboard teleop_twist_keyboard
-```
-
----
-
-## Terminal 4 — Navigation Stack
-
-```bash
-ros2 launch igvc_bringup bringup_launch.py
-```
-
----
-
-#  Navigation Pipeline
-
-```
-Camera / LiDAR
-        │
-        ▼
- Cartographer SLAM
-        │
-        ▼
- Occupancy Grid
-        │
-        ▼
- Embedded Costmaps
-        │
-        ▼
- Global Planner (A*)
-        │
-        ▼
- Local Controller
-(Regulated Pure Pursuit)
-        │
-        ▼
- Behavior Tree
-        │
-        ▼
- Robot Motion
-```
-
----
-
-# 🔧 Navigation Components
-
-| Component | Package |
-|-----------|---------|
-| SLAM | Cartographer |
-| Global Planner | NavfnPlanner (A*) |
-| Local Controller | Regulated Pure Pursuit |
-| Costmaps | Nav2 Embedded Costmaps |
-| Behavior Tree | bt_navigator |
-| Recovery Behaviors | behavior_server |
-| Lifecycle | lifecycle_manager |
-| Simulation | Gazebo Classic |
-| Robot | TurtleBot3 Waffle |
-
----
-
----
+The trained checkpoint is committed. Virtual environments and caches are rebuilt
+locally; large video is attached to the release. Intermediate failed-run videos
+remain local. Original source and third-party notices are retained.

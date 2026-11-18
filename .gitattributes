@@ -1,0 +1,10 @@
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.pth binary
+*.zip binary
+# Preserve the exact original bytes checked by the subsystem-provenance tests.
+IVDC-2/perception/igvc-not-ivdc/hazard_detector.py -text
+IVDC-2/perception/igvc-not-ivdc/depth_viewer.py -text
+IVDC-2/perception/igvc-not-ivdc/pathfinder.py -text
+IVDC-2/perception/lane_detection/lane_detector_V1.py -text

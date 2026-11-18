@@ -1,0 +1,5 @@
+numpy>=1.19
+opencv-python
+pyrealsense2>=2.50
+pyserial
+-r requirements-lane.txt

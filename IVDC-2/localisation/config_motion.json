@@ -1,0 +1,15 @@
+{
+  "mode": "relative",
+  "stationary": false,
+  "anchor_enabled": false,
+  "robust_origin": true,
+  "midpoint": true,
+  "gps_std": 2,
+  "use_hdop": false,
+  "gps_gate": 13.815510557964274,
+  "adaptive": false,
+  "calibration_seconds": 3,
+  "auto_calibrate": true,
+  "initial_heading_enu_deg": null,
+  "mounting_confirmed": false
+}

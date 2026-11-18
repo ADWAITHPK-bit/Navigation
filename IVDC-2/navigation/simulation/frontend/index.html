@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FrozenLake Q-Learning</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, sans-serif;
+      color: #172033;
+      background: #f3f6fb;
+    }
+
+    body {
+      max-width: 900px;
+      margin: 40px auto;
+      padding: 0 20px;
+    }
+
+    h1 { margin-bottom: 8px; }
+    .muted { color: #5c667a; }
+
+    .panel {
+      background: white;
+      border: 1px solid #dce3ee;
+      border-radius: 12px;
+      padding: 20px;
+      margin: 20px 0;
+      box-shadow: 0 3px 12px #1720330a;
+    }
+
+    form {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 14px;
+      align-items: end;
+    }
+
+    label { display: grid; gap: 6px; font-size: 14px; }
+
+    input {
+      box-sizing: border-box;
+      width: 100%;
+      padding: 9px;
+      border: 1px solid #c8d2e1;
+      border-radius: 7px;
+      font: inherit;
+    }
+
+    button {
+      padding: 10px 16px;
+      border: 0;
+      border-radius: 7px;
+      background: #2459d3;
+      color: white;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button:disabled { opacity: 0.6; cursor: wait; }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+    }
+
+    .metric {
+      background: #f5f7fb;
+      border-radius: 8px;
+      padding: 14px;
+    }
+
+    .metric strong { display: block; font-size: 22px; margin-top: 4px; }
+    #status { min-height: 1.5em; }
+    #chart { width: 100%; height: 260px; }
+    #policy {
+      display: grid;
+      grid-template-columns: repeat(4, 52px);
+      gap: 6px;
+    }
+
+    .cell {
+      display: grid;
+      place-items: center;
+      width: 52px;
+      height: 52px;
+      border-radius: 7px;
+      background: #e8edf6;
+      font-size: 22px;
+    }
+
+    .goal { background: #b9edc5; }
+  </style>
+</head>
+<body>
+  <h1>FrozenLake Q-Learning</h1>
+  <p class="muted">Train a tabular Q-learning agent and inspect its rewards and policy.</p>
+
+  <section class="panel">
+    <form id="train-form">
+      <label>
+        Episodes
+        <input name="num_episodes" type="number" value="2000" min="1" max="100000">
+      </label>
+      <label>
+        Learning rate (alpha)
+        <input name="alpha" type="number" value="0.1" min="0" max="1" step="0.01">
+      </label>
+      <label>
+        Discount (gamma)
+        <input name="gamma" type="number" value="0.99" min="0" max="1" step="0.01">
+      </label>
+      <label>
+        Epsilon decay
+        <input name="epsilon_decay" type="number" value="0.995" min="0" max="1" step="0.001">
+      </label>
+      <label>
+        Seed
+        <input name="seed" type="number" value="0">
+      </label>
+      <button id="submit-button" type="submit">Train agent</button>
+    </form>
+    <p id="status" class="muted">Ready.</p>
+  </section>
+
+  <section class="panel">
+    <h2>Results</h2>
+    <div class="metrics">
+      <div class="metric">Success rate<strong id="success-rate">—</strong></div>
+      <div class="metric">First 100 episode average<strong id="early-average">—</strong></div>
+      <div class="metric">Last 100 episode average<strong id="late-average">—</strong></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Reward history</h2>
+    <canvas id="chart" aria-label="Chart of rewards per training episode"></canvas>
+  </section>
+
+  <section class="panel">
+    <h2>Learned policy</h2>
+    <p class="muted">Arrows show the agent’s preferred action in each of the 16 FrozenLake states.</p>
+    <div id="policy"></div>
+  </section>
+
+  <script>
+    // The API serves this page too; retain a local fallback when opened as a file.
+    const API_URL = window.location.protocol.startsWith("http")
+      ? window.location.origin
+      : "http://127.0.0.1:8000";
+    const arrows = ["←", "↓", "→", "↑"];
+
+    const form = document.querySelector("#train-form");
+    const button = document.querySelector("#submit-button");
+    const status = document.querySelector("#status");
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      button.disabled = true;
+      status.textContent = "Training…";
+
+      const values = new FormData(form);
+      const payload = {
+        num_episodes: Number(values.get("num_episodes")),
+        alpha: Number(values.get("alpha")),
+        gamma: Number(values.get("gamma")),
+        epsilon_decay: Number(values.get("epsilon_decay")),
+        seed: Number(values.get("seed"))
+      };
+
+      try {
+        const response = await fetch(`${API_URL}/train`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data.detail || "Training request failed.");
+        }
+
+        document.querySelector("#success-rate").textContent =
+          `${(data.success_rate * 100).toFixed(1)}%`;
+        document.querySelector("#early-average").textContent =
+          data.early_average.toFixed(3);
+        document.querySelector("#late-average").textContent =
+          data.late_average.toFixed(3);
+
+        drawChart(data.reward_history);
+        drawPolicy(data.policy);
+        status.textContent = "Training complete.";
+      } catch (error) {
+        status.textContent = `Error: ${error.message}`;
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    function drawPolicy(policy) {
+      const container = document.querySelector("#policy");
+      container.replaceChildren();
+
+      policy.forEach((action, state) => {
+        const cell = document.createElement("div");
+        cell.className = "cell";
+        if (state === 15) cell.classList.add("goal");
+        cell.textContent = arrows[action] ?? "?";
+        cell.title = `State ${state}: action ${action}`;
+        container.appendChild(cell);
+      });
+    }
+
+    function drawChart(rewards) {
+      const canvas = document.querySelector("#chart");
+      const rect = canvas.getBoundingClientRect();
+      const scale = window.devicePixelRatio || 1;
+      canvas.width = rect.width * scale;
+      canvas.height = rect.height * scale;
+
+      const ctx = canvas.getContext("2d");
+      ctx.scale(scale, scale);
+
+      const width = rect.width;
+      const height = rect.height;
+      const padding = 28;
+
+      ctx.clearRect(0, 0, width, height);
+      ctx.strokeStyle = "#dce3ee";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(padding, padding);
+      ctx.lineTo(padding, height - padding);
+      ctx.lineTo(width - padding, height - padding);
+      ctx.stroke();
+
+      if (!rewards.length) return;
+
+      // Average rewards into at most 200 points so large runs draw quickly.
+      const bucketSize = Math.max(1, Math.ceil(rewards.length / 200));
+      const points = [];
+      for (let i = 0; i < rewards.length; i += bucketSize) {
+        const bucket = rewards.slice(i, i + bucketSize);
+        points.push(bucket.reduce((sum, value) => sum + value, 0) / bucket.length);
+      }
+
+      ctx.strokeStyle = "#2459d3";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+
+      points.forEach((value, index) => {
+        const x = padding + (index / Math.max(1, points.length - 1)) * (width - 2 * padding);
+        const y = height - padding - value * (height - 2 * padding);
+        if (index === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+
+      ctx.stroke();
+    }
+  </script>
+</body>
+</html>
