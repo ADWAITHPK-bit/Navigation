@@ -1,0 +1,30 @@
+igvc_autonav:
+  ros__parameters:
+    # Zeros deliberately fail hardware startup. Measure from the drive-axle center.
+    front_m: 0.0
+    rear_m: 0.0
+    half_width_m: 0.0
+    margin_m: 0.12
+    track_width_m: 0.0
+    max_velocity_m_s: 0.60
+    max_curvature_inv_m: 0.85
+    # Min measured deceleration and worst measured stop-command reaction time.
+    braking_m_s2: 0.0
+    reaction_s: 0.0
+    maximum_image_age_s: 0.32
+    maximum_global_variance: 1.0
+    arrival_radius_m: 1.0
+    allow_service_start: false
+
+imu_gate:
+  ros__parameters:
+    earth_referenced_enu_verified: false
+    maximum_yaw_variance: 0.09
+    maximum_gps_variance: 4.0
+
+igvc_drive:
+  ros__parameters:
+    port: ""
+    track_width_m: 0.0
+    max_wheel_speed_m_s: 0.0
+    max_pwm: 0

@@ -1,0 +1,9 @@
+{
+  "measured": false,
+  "imu_link": {"xyz": [0, 0, 0], "rpy": [0, 0, 0]},
+  "gps_link": {"xyz": [0, 0, 0], "rpy": [0, 0, 0]},
+  "camera_optical_frame": {"xyz": [0, 0, 0], "rpy": [0, 0, 0]},
+  "left_wheel_link": {"xyz": [0, 0, 0], "rpy": [0, 0, 0]},
+  "right_wheel_link": {"xyz": [0, 0, 0], "rpy": [0, 0, 0]},
+  "caster_link": {"xyz": [0, 0, 0], "rpy": [0, 0, 0]}
+}

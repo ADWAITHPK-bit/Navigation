@@ -1,0 +1,17 @@
+{
+  "camera": {
+    "image_size": [640, 480],
+    "intrinsics": null,
+    "distortion": null,
+    "resolution_m": 0.05,
+    "grid_origin_m": [-1.0, -3.5],
+    "grid_shape": [140, 130],
+    "max_tilt_rad": 0.16,
+    "hood_roi": [0.0, 0.0, 0.0, 0.0]
+  },
+  "pixels_uv": [[null, null], [null, null], [null, null], [null, null],
+                [null, null], [null, null], [null, null], [null, null]],
+  "ground_xy_m": [[null, null], [null, null], [null, null], [null, null],
+                  [null, null], [null, null], [null, null], [null, null]],
+  "floor_samples": [{"image": "clear-asphalt.png", "roi_xyxy": [null, null, null, null]}]
+}
