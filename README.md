@@ -1,5 +1,7 @@
 # IGVC Navigation Stack — IVDC Autonomy Division
 
+The [Jetson commissioning guide](igvc_ros/README.md) walks through the AutoNav robot setup, from the URDF and sensor drivers to the staged ROS 2 launches and ground tests. The vehicle workspace is in the igvc_ros directory.
+
 Navigation and motion-planning software for the Intelligent Ground Vehicle Competition (IGVC) autonomous platform, built on **ROS 2 Humble**, **Nav2**, and **Gazebo**.
 
 This repository contains the complete Navigation sub-team software stack developed for the **IVDC Autonomy Division**, including simulation, SLAM, planning, control, behavior trees, lifecycle management, and interfaces for perception-based goal generation.

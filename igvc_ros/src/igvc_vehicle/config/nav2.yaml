@@ -1,0 +1,59 @@
+controller_server:
+  ros__parameters:
+    use_sim_time: false
+    controller_frequency: 15.0
+    odom_topic: /igvc/visual_odom
+    failure_tolerance: 0.15
+    progress_checker_plugin: progress_checker
+    goal_checker_plugins: [goal_checker]
+    controller_plugins: [FollowPath]
+    progress_checker:
+      plugin: nav2_controller::SimpleProgressChecker
+      required_movement_radius: 0.15
+      movement_time_allowance: 4.0
+    goal_checker:
+      plugin: nav2_controller::SimpleGoalChecker
+      xy_goal_tolerance: 0.20
+      yaw_goal_tolerance: 3.14
+      stateful: false
+    FollowPath:
+      plugin: nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController
+      desired_linear_vel: 0.60
+      lookahead_dist: 0.55
+      min_lookahead_dist: 0.35
+      max_lookahead_dist: 0.85
+      lookahead_time: 0.9
+      use_velocity_scaled_lookahead_dist: true
+      use_rotate_to_heading: false
+      allow_reversing: false
+      use_collision_detection: true
+      max_allowed_time_to_collision_up_to_carrot: 0.85
+      regulated_linear_scaling_min_radius: 0.95
+      transform_tolerance: 0.20
+
+local_costmap:
+  local_costmap:
+    ros__parameters:
+      use_sim_time: false
+      update_frequency: 8.0
+      publish_frequency: 3.0
+      global_frame: odom
+      robot_base_frame: base_link
+      footprint: "[]"
+      rolling_window: true
+      width: 6
+      height: 6
+      resolution: 0.06
+      transform_tolerance: 0.25
+      track_unknown_space: true
+      plugins: [camera_layer, inflation_layer]
+      camera_layer:
+        plugin: nav2_costmap_2d::StaticLayer
+        enabled: true
+        map_topic: /igvc/camera_costmap
+        map_subscribe_transient_local: true
+        subscribe_to_updates: false
+      inflation_layer:
+        plugin: nav2_costmap_2d::InflationLayer
+        inflation_radius: 0.45
+        cost_scaling_factor: 3.0
